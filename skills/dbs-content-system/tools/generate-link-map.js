@@ -2,77 +2,19 @@
 
 const fs = require("fs");
 const path = require("path");
+const { escapeCsv } = require("./lib/csv");
+const { walkMarkdownFiles } = require("./lib/fs-utils");
+const { extractFrontmatter, getScalar, getRelationships } = require("./lib/frontmatter");
+const { createPaths } = require("./lib/paths");
+const { todayString } = require("./lib/date");
 
-const root = path.resolve(process.cwd());
-const unitRoot = path.join(root, "02-内容单元库");
-const themeRoot = path.join(root, "05-主题地图");
-const assemblyRoot = path.join(root, "06-选题装配");
-const stateRoot = path.join(root, "03-处理状态");
+const { root, unitRoot, themeRoot, assemblyRoot, stateRoot } = createPaths();
 
 const relationCsv = path.join(stateRoot, "关系索引.csv");
 const relationSummary = path.join(stateRoot, "关系总览.md");
-const today = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Shanghai",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-}).format(new Date());
+const today = todayString();
 
-function walkFiles(dir) {
-  if (!fs.existsSync(dir)) return [];
-  const files = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) files.push(...walkFiles(full));
-    else if (entry.isFile() && path.extname(entry.name).toLowerCase() === ".md") files.push(full);
-  }
-  return files;
-}
-
-function extractFrontmatter(content) {
-  const match = content.match(/^---\n([\s\S]*?)\n---\n?/);
-  return match ? match[1] : "";
-}
-
-function getScalar(frontmatter, field) {
-  const escaped = field.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = frontmatter.match(new RegExp(`^${escaped}:\\s*(.+)$`, "m"));
-  return match ? match[1].trim() : "";
-}
-
-function getRelationships(frontmatter) {
-  if (/^relationships:\s*\[\s*\]\s*$/m.test(frontmatter)) return [];
-  const lines = frontmatter.split("\n");
-  const start = lines.findIndex((line) => line.trim() === "relationships:");
-  if (start === -1) return [];
-  const block = [];
-  for (let i = start + 1; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (!line.startsWith("  ")) break;
-    block.push(line);
-  }
-  const relationships = [];
-  let current = null;
-  for (const line of block) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith("- type:")) {
-      if (current) relationships.push(current);
-      current = { type: trimmed.slice("- type:".length).trim(), target: "", note: "" };
-      continue;
-    }
-    if (!current) continue;
-    if (trimmed.startsWith("target:")) current.target = trimmed.slice("target:".length).trim();
-    if (trimmed.startsWith("note:")) current.note = trimmed.slice("note:".length).trim();
-  }
-  if (current) relationships.push(current);
-  return relationships;
-}
-
-function escapeCsv(value) {
-  return `"${String(value ?? "").replaceAll("\"", "\"\"")}"`;
-}
-
-const files = walkFiles(unitRoot);
+const files = walkMarkdownFiles(unitRoot);
 const units = files.map((file) => {
   const content = fs.readFileSync(file, "utf8");
   const frontmatter = extractFrontmatter(content);
@@ -165,6 +107,6 @@ console.log(JSON.stringify({
   totalUnits: units.length,
   unitsWithRelationships,
   relationCount: relationRows.length,
-  themeCount: walkFiles(themeRoot).filter((file) => path.basename(file).toLowerCase() !== "readme.md").length,
-  assemblyCount: walkFiles(assemblyRoot).filter((file) => path.basename(file).toLowerCase() !== "readme.md").length,
+  themeCount: walkMarkdownFiles(themeRoot).filter((file) => path.basename(file).toLowerCase() !== "readme.md").length,
+  assemblyCount: walkMarkdownFiles(assemblyRoot).filter((file) => path.basename(file).toLowerCase() !== "readme.md").length,
 }, null, 2));

@@ -110,4 +110,15 @@ for (const name of toolNames) {
   fs.copyFileSync(src, dst);
 }
 
+const libSrc = path.join(skillRoot, "tools", "lib");
+const libDst = path.join(targetRoot, "07-脚本与工具", "lib");
+if (fs.existsSync(libSrc)) {
+  fs.mkdirSync(libDst, { recursive: true });
+  for (const entry of fs.readdirSync(libSrc)) {
+    if (entry.endsWith(".js")) {
+      fs.copyFileSync(path.join(libSrc, entry), path.join(libDst, entry));
+    }
+  }
+}
+
 console.log(JSON.stringify({ targetRoot, created: true }, null, 2));

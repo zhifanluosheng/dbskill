@@ -2,42 +2,17 @@
 
 const fs = require("fs");
 const path = require("path");
+const { ensureDir } = require("./lib/fs-utils");
+const { createPaths } = require("./lib/paths");
+const { parseArgs } = require("./lib/args");
+const { todayString } = require("./lib/date");
+const { unitTypeDirs: typeDirs } = require("./lib/constants");
 
-const root = path.resolve(process.cwd());
-const unitRoot = path.join(root, "02-内容单元库");
-const assemblyRoot = path.join(root, "06-选题装配");
-
-const typeDirs = {
-  QST: "问题单元",
-  CON: "概念单元",
-  OPI: "观点单元",
-  CAS: "案例单元",
-  SOL: "方案单元",
-};
+const { unitRoot, assemblyRoot } = createPaths();
 
 function fail(message) {
   console.error(message);
   process.exit(1);
-}
-
-function parseArgs(argv) {
-  const result = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (!arg.startsWith("--")) continue;
-    const key = arg.slice(2);
-    const next = argv[i + 1];
-    if (!next || next.startsWith("--")) result[key] = true;
-    else {
-      result[key] = next;
-      i += 1;
-    }
-  }
-  return result;
-}
-
-function ensureDir(dir) {
-  fs.mkdirSync(dir, { recursive: true });
 }
 
 function slugFromTitle(title) {
@@ -650,21 +625,11 @@ function buildAssembly(args) {
       .map((unit) => `[[${unit.basename}]]`)
       .join("、")}`,
     args.query ? `- 查询词：${args.query}` : null,
-    `- 生成时间：${new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Shanghai",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date())}`,
+    `- 生成时间：${todayString()}`,
   ].filter(Boolean);
 
   ensureDir(assemblyRoot);
-  const datePrefix = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const datePrefix = todayString();
   const target = path.join(assemblyRoot, `${datePrefix}_${slugFromTitle(title)}_装配稿.md`);
   fs.writeFileSync(target, lines.join("\n") + "\n");
   console.log(target);

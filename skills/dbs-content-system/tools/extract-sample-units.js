@@ -2,33 +2,14 @@
 
 const fs = require("fs");
 const path = require("path");
+const { escapeCsv, parseCsvLine } = require("./lib/csv");
+const { ensureDir, walkLedgerFiles } = require("./lib/fs-utils");
+const { createPaths } = require("./lib/paths");
+const { parseArgs } = require("./lib/args");
+const { todayString } = require("./lib/date");
+const { ledgerCatalog, unitTypeConfig: typeConfig } = require("./lib/constants");
 
-const root = path.resolve(process.cwd());
-const stateRoot = path.join(root, "03-处理状态");
-const sourceRoot = path.join(root, "01-原始素材区");
-const unitRoot = path.join(root, "02-内容单元库");
-const themeRoot = path.join(root, "05-主题地图");
-const assemblyRoot = path.join(root, "06-选题装配");
-const templateRoot = path.join(root, "04-模板");
-
-const typeConfig = {
-  QST: { dir: "问题单元", template: "问题单元模板.md", typeName: "问题单元" },
-  CON: { dir: "概念单元", template: "概念单元模板.md", typeName: "概念单元" },
-  OPI: { dir: "观点单元", template: "观点单元模板.md", typeName: "观点单元" },
-  CAS: { dir: "案例单元", template: "案例单元模板.md", typeName: "案例单元" },
-  SOL: { dir: "方案单元", template: "方案单元模板.md", typeName: "方案单元" },
-};
-
-const ledgerCatalog = [
-  { category: "短视频", sourceType: "短视频", dirs: ["短视频/文稿"] },
-  { category: "公众号", sourceType: "公众号文章", dirs: ["公众号"] },
-  { category: "观点与概念", sourceType: "观点与概念", dirs: ["观点与概念"] },
-  { category: "爆款文稿", sourceType: "爆款文稿", dirs: ["爆款文稿"] },
-  { category: "推文", sourceType: "推文素材", dirs: ["推文"] },
-  { category: "其他作者", sourceType: "外部研究素材", dirs: ["其他作者"] },
-  { category: "dontbesilent", sourceType: "本人内容", dirs: ["dontbesilent"] },
-  { category: "完整副本", sourceType: "完整副本", dirs: ["完整副本"] },
-];
+const { root, sourceRoot, unitRoot, stateRoot, themeRoot, assemblyRoot, templateRoot } = createPaths();
 
 function usage(exitCode = 0) {
   console[exitCode === 0 ? "log" : "error"](
@@ -41,34 +22,9 @@ function usage(exitCode = 0) {
   process.exit(exitCode);
 }
 
-function parseArgs(argv) {
-  const result = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (!arg.startsWith("--")) continue;
-    const key = arg.slice(2);
-    const next = argv[i + 1];
-    if (!next || next.startsWith("--")) result[key] = true;
-    else {
-      result[key] = next;
-      i += 1;
-    }
-  }
-  return result;
-}
-
-function ensureDir(dir) {
-  fs.mkdirSync(dir, { recursive: true });
-}
-
 function moveFileToTrash(filePath, reasonDir) {
   if (!fs.existsSync(filePath)) return;
-  const trashRoot = path.join(root, ".trash", `${new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date())}_${reasonDir}`);
+  const trashRoot = path.join(root, ".trash", `${todayString()}_${reasonDir}`);
   const relative = path.relative(root, filePath);
   const target = path.join(trashRoot, relative);
   ensureDir(path.dirname(target));
@@ -85,17 +41,6 @@ function readTextSafe(file) {
   return fs.readFileSync(file, "utf8");
 }
 
-function walkLedgerFiles(dir) {
-  const results = [];
-  if (!fs.existsSync(dir)) return results;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) results.push(...walkLedgerFiles(full));
-    else if (entry.isFile() && /\.(md|txt|html|csv|json|jsonl)$/i.test(entry.name)) results.push(full);
-  }
-  return results;
-}
-
 function titleFromPath(relPath) {
   return path.basename(relPath, path.extname(relPath)).replace(/[_-]+/g, " ").trim() || "未命名样本";
 }
@@ -105,31 +50,12 @@ function slugFromTitle(title) {
   return cleaned || "未命名主题";
 }
 
+// csvEscape is imported from lib/csv as escapeCsv
 function csvEscape(value) {
-  return `"${String(value ?? "").replaceAll("\"", "\"\"")}"`;
+  return escapeCsv(value);
 }
 
-function parseCsvLine(line) {
-  const cells = [];
-  let current = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (ch === "\"") {
-      if (inQuotes && line[i + 1] === "\"") {
-        current += "\"";
-        i += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === "," && !inQuotes) {
-      cells.push(current);
-      current = "";
-    } else current += ch;
-  }
-  cells.push(current);
-  return cells;
-}
+// parseCsvLine is imported from lib/csv
 
 function loadRegistry() {
   const registryPath = path.join(stateRoot, "来源注册表.csv");
@@ -1911,12 +1837,7 @@ function ensureThemeMap(theme, overview, unitIndex, sourceId, sourceRel) {
 
 function ensureAssembly(title, overview, unitIndex) {
   ensureDir(assemblyRoot);
-  const datePrefix = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const datePrefix = todayString();
   const filePath = path.join(assemblyRoot, `${datePrefix}_${slugFromTitle(title)}_装配稿.md`);
   const lines = [
     `# 选题装配：${title}`,
@@ -2173,12 +2094,7 @@ if (fileList.length === 0) usage(1);
 const registry = loadRegistry();
 const processedRows = loadProcessedRows();
 const processedSet = new Set(processedRows.slice(1).map((row) => row[0]));
-const today = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Shanghai",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-}).format(new Date());
+const today = todayString();
 const dateText = (args.date || today.replaceAll("-", "")).trim();
 if (!/^\d{8}$/.test(dateText)) {
   console.error("date 必须是 YYYYMMDD");

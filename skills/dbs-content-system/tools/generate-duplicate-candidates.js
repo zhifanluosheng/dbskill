@@ -2,42 +2,18 @@
 
 const fs = require("fs");
 const path = require("path");
+const { escapeCsv, parseCsvLine } = require("./lib/csv");
+const { walkMarkdownFiles } = require("./lib/fs-utils");
+const { extractFrontmatter, getScalar, getRelationships } = require("./lib/frontmatter");
+const { createPaths } = require("./lib/paths");
+const { todayString } = require("./lib/date");
 
-const root = path.resolve(process.cwd());
-const unitRoot = path.join(root, "02-内容单元库");
-const outputDir = path.join(root, "03-处理状态");
-const csvOutput = path.join(outputDir, "去重候选索引.csv");
-const summaryOutput = path.join(outputDir, "去重与冲突总览.md");
-const auditOutput = path.join(outputDir, "去重与冲突审计.csv");
-const manualCandidateInput = path.join(outputDir, "人工去重候选.csv");
-const today = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Shanghai",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-}).format(new Date());
-
-function walkFiles(dir) {
-  if (!fs.existsSync(dir)) return [];
-  const files = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) files.push(...walkFiles(full));
-    else if (entry.isFile() && path.extname(entry.name).toLowerCase() === ".md") files.push(full);
-  }
-  return files;
-}
-
-function extractFrontmatter(content) {
-  const match = content.match(/^---\n([\s\S]*?)\n---\n?/);
-  return match ? match[1] : "";
-}
-
-function getScalar(frontmatter, field) {
-  const escaped = field.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = frontmatter.match(new RegExp(`^${escaped}:\\s*(.+)$`, "m"));
-  return match ? match[1].trim() : "";
-}
+const { root, unitRoot, stateRoot } = createPaths();
+const csvOutput = path.join(stateRoot, "去重候选索引.csv");
+const summaryOutput = path.join(stateRoot, "去重与冲突总览.md");
+const auditOutput = path.join(stateRoot, "去重与冲突审计.csv");
+const manualCandidateInput = path.join(stateRoot, "人工去重候选.csv");
+const today = todayString();
 
 function getList(frontmatter, field) {
   const lines = frontmatter.split("\n");
@@ -51,45 +27,6 @@ function getList(frontmatter, field) {
     items.push(line.replace("  - ", "").trim());
   }
   return items;
-}
-
-function getRelationships(frontmatter) {
-  const lines = frontmatter.split("\n");
-  const relationships = [];
-  let inRelationships = false;
-  let current = null;
-
-  for (const line of lines) {
-    if (!inRelationships) {
-      if (line.trim() === "relationships:") inRelationships = true;
-      continue;
-    }
-
-    if (!line.startsWith("  ")) break;
-
-    const trimmed = line.trim();
-    if (trimmed === "[]") break;
-
-    const typeMatch = trimmed.match(/^- type:\s*(.+)$/);
-    if (typeMatch) {
-      current = { type: typeMatch[1].trim(), target: "", note: "" };
-      relationships.push(current);
-      continue;
-    }
-
-    if (!current) continue;
-
-    const targetMatch = trimmed.match(/^target:\s*(.+)$/);
-    if (targetMatch) {
-      current.target = targetMatch[1].trim();
-      continue;
-    }
-
-    const noteMatch = trimmed.match(/^note:\s*(.+)$/);
-    if (noteMatch) current.note = noteMatch[1].trim();
-  }
-
-  return relationships;
 }
 
 function uniqueIntersection(a, b) {
@@ -111,34 +48,6 @@ function titleSimilarity(a, b) {
   if (aChars.length === 0 || bChars.length === 0) return 0;
   const shared = uniqueIntersection(aChars, bChars).length;
   return shared / Math.max(aChars.length, bChars.length);
-}
-
-function escapeCsv(value) {
-  return `"${String(value ?? "").replaceAll("\"", "\"\"")}"`;
-}
-
-function parseCsvLine(line) {
-  const cells = [];
-  let current = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (ch === "\"") {
-      if (inQuotes && line[i + 1] === "\"") {
-        current += "\"";
-        i += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === "," && !inQuotes) {
-      cells.push(current);
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-  cells.push(current);
-  return cells;
 }
 
 function pairKey(a, b) {
@@ -194,7 +103,7 @@ function loadManualCandidates() {
   return manual;
 }
 
-const units = walkFiles(unitRoot).map((file) => {
+const units = walkMarkdownFiles(unitRoot).map((file) => {
   const content = fs.readFileSync(file, "utf8");
   const frontmatter = extractFrontmatter(content);
   return {
