@@ -29,14 +29,19 @@ if (!prefix || !date || !seq || !title) {
 if (!typeMap[prefix]) fail(`不支持的类型前缀：${prefix}`);
 if (!/^\d{8}$/.test(date)) fail("日期必须是 YYYYMMDD");
 if (!/^\d{3}$/.test(seq)) fail("序号必须是 3 位数字");
+if (/[\/\\]/.test(title)) fail("标题不能包含路径分隔符");
 
 const formattedDate = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`;
 const id = `${prefix}-${date}-${seq}`;
 const meta = typeMap[prefix];
 const templatePath = path.join(templateRoot, meta.template);
 const targetDir = path.join(unitRoot, meta.dir);
-const fileName = `${id}_${title}.md`;
+const sanitizedTitle = title.replace(/[\x00-\x1f]/g, "");
+const fileName = `${id}_${sanitizedTitle}.md`;
 const targetPath = path.join(targetDir, fileName);
+if (!targetPath.startsWith(targetDir + path.sep) && targetPath !== targetDir) {
+  fail(`目标路径逃逸了单元目录：${targetPath}`);
+}
 
 if (!fs.existsSync(templatePath)) fail(`模板不存在：${templatePath}`);
 if (fs.existsSync(targetPath)) fail(`文件已存在：${targetPath}`);
