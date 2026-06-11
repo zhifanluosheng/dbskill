@@ -82,7 +82,12 @@ function extractIdFromFilename(filePath) {
 function readTextSafe(file) {
   const ext = path.extname(file).toLowerCase();
   if (![".md", ".txt", ".html", ".json", ".csv", ".jsonl"].includes(ext)) return "";
-  return fs.readFileSync(file, "utf8");
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch (err) {
+    console.error(`警告：无法读取文件 ${file}：${err.message}`);
+    return "";
+  }
 }
 
 function walkLedgerFiles(dir) {
@@ -2199,14 +2204,16 @@ for (const relPath of fileList) {
 
   const sourcePath = path.join(sourceRoot, relPath);
   if (!fs.existsSync(sourcePath)) {
-    console.error(`样本不存在：${relPath}`);
-    process.exit(1);
+    console.error(`错误：样本不存在：${relPath}，跳过`);
+    skippedNow.push(relPath);
+    continue;
   }
 
   const text = readTextSafe(sourcePath);
   if (!text.trim()) {
-    console.error(`样本文稿无法读取文本：${relPath}`);
-    process.exit(1);
+    console.error(`错误：样本文稿无法读取文本：${relPath}，跳过`);
+    skippedNow.push(relPath);
+    continue;
   }
 
   const title = titleFromPath(relPath);

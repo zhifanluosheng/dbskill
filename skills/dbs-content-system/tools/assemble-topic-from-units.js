@@ -62,12 +62,14 @@ function readBody(content) {
 }
 
 function getField(frontmatter, field) {
-  const match = frontmatter.match(new RegExp(`^${field}:\\s*(.+)$`, "m"));
+  const escaped = field.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = frontmatter.match(new RegExp(`^${escaped}:\\s*(.+)$`, "m"));
   return match ? match[1].trim() : "";
 }
 
 function getListField(frontmatter, field) {
-  const match = frontmatter.match(new RegExp(`^${field}:\\n((?:\\s+-\\s+.+\\n?)*)`, "m"));
+  const escaped = field.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = frontmatter.match(new RegExp(`^${escaped}:\\n((?:\\s+-\\s+.+\\n?)*)`, "m"));
   if (!match) return [];
   return match[1]
     .split("\n")

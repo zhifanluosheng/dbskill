@@ -195,7 +195,13 @@ function loadManualCandidates() {
 }
 
 const units = walkFiles(unitRoot).map((file) => {
-  const content = fs.readFileSync(file, "utf8");
+  let content;
+  try {
+    content = fs.readFileSync(file, "utf8");
+  } catch (err) {
+    console.error(`警告：无法读取 ${file}：${err.message}`);
+    return null;
+  }
   const frontmatter = extractFrontmatter(content);
   return {
     id: getScalar(frontmatter, "id"),
@@ -207,7 +213,7 @@ const units = walkFiles(unitRoot).map((file) => {
     sourceDocuments: getList(frontmatter, "source_documents"),
     relationships: getRelationships(frontmatter),
   };
-}).filter((unit) => unit.id && unit.type && unit.title);
+}).filter((unit) => unit && unit.id && unit.type && unit.title);
 
 const unitById = new Map(units.map((unit) => [unit.id, unit]));
 const candidates = [];
