@@ -1,0 +1,16 @@
+{
+  "name": "dbskill",
+  "version": "1.0.0",
+  "private": true,
+  "description": "dontbesilent 商业诊断工具箱。从 12,307 条推文中提炼方法论，做成 21 个 Agent skill。",
+  "scripts": {
+    "test": "jest --coverage",
+    "test:ci": "jest --coverage --ci"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "jest": "^30.4.2"
+  }
+}
