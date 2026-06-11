@@ -2197,7 +2197,11 @@ for (const relPath of fileList) {
     continue;
   }
 
-  const sourcePath = path.join(sourceRoot, relPath);
+  const sourcePath = path.resolve(sourceRoot, relPath);
+  if (!sourcePath.startsWith(sourceRoot + path.sep) && sourcePath !== sourceRoot) {
+    console.error(`路径逃逸了素材目录：${relPath}`);
+    process.exit(1);
+  }
   if (!fs.existsSync(sourcePath)) {
     console.error(`样本不存在：${relPath}`);
     process.exit(1);
