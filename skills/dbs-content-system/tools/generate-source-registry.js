@@ -2,10 +2,11 @@
 
 const fs = require("fs");
 const path = require("path");
+const { escapeCsv, parseCsvLine, writeCsvFile } = require("./lib/csv");
+const { walkFiles } = require("./lib/fs-utils");
+const { createPaths } = require("./lib/paths");
 
-const root = path.resolve(process.cwd());
-const sourceRoot = path.join(root, "01-原始素材区");
-const stateRoot = path.join(root, "03-处理状态");
+const { sourceRoot, stateRoot } = createPaths();
 const output = path.join(stateRoot, "来源注册表_批量生成候选.csv");
 const registryPath = path.join(stateRoot, "来源注册表.csv");
 
@@ -18,46 +19,6 @@ const rules = [
   { keywords: ["其他作者"], type: "外部研究素材", code: "EXT" },
   { keywords: ["dontbesilent"], type: "本人内容", code: "USER" },
 ];
-
-function walk(dir) {
-  const results = [];
-  if (!fs.existsSync(dir)) return results;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.name.startsWith(".")) continue;
-    if (entry.isDirectory()) results.push(...walk(full));
-    else if (entry.isFile()) results.push(full);
-  }
-  return results;
-}
-
-function parseCsvLine(line) {
-  const cells = [];
-  let current = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (ch === "\"") {
-      if (inQuotes && line[i + 1] === "\"") {
-        current += "\"";
-        i += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === "," && !inQuotes) {
-      cells.push(current);
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-  cells.push(current);
-  return cells;
-}
-
-function escapeCsv(value) {
-  return `"${String(value ?? "").replaceAll("\"", "\"\"")}"`;
-}
 
 function loadRegistry() {
   const byPath = new Map();
@@ -126,8 +87,7 @@ function inferStableId(rule, relPath, existing) {
 
 const existing = loadRegistry();
 const rows = [["source_id", "path", "source_type", "author", "status", "notes"]];
-const files = walk(sourceRoot)
-  .filter((file) => /\.(md|txt|html|csv|json|jsonl|docx|pdf)$/i.test(file))
+const files = walkFiles(sourceRoot, (name) => /\.(md|txt|html|csv|json|jsonl|docx|pdf)$/i.test(name))
   .map((file) => path.relative(sourceRoot, file).replaceAll(path.sep, "/"))
   .sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
 
@@ -137,7 +97,7 @@ for (const rel of files) {
   rows.push([id, rel, rule.type, "待补", "候选", "脚本生成，待人工确认"]);
 }
 
-fs.writeFileSync(output, rows.map((row) => row.map(escapeCsv).join(",")).join("\n") + "\n");
+writeCsvFile(fs, output, rows);
 
 console.log(JSON.stringify({
   output,

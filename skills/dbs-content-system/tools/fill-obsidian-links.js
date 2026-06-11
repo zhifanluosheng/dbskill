@@ -2,47 +2,24 @@
 
 const fs = require("fs");
 const path = require("path");
+const { walkMarkdownFiles } = require("./lib/fs-utils");
+const { extractFrontmatterAndBody, getRelationshipTargets } = require("./lib/frontmatter");
+const { createPaths } = require("./lib/paths");
 
-const root = path.resolve(process.cwd());
-const unitRoot = path.join(root, "02-内容单元库");
-const targetRoots = [
-  path.join(root, "02-内容单元库"),
-  path.join(root, "05-主题地图"),
-  path.join(root, "06-选题装配"),
-];
+const { root, unitRoot, themeRoot, assemblyRoot } = createPaths();
+const targetRoots = [unitRoot, themeRoot, assemblyRoot];
 const codeFencePattern = /```[\s\S]*?```/g;
 const associationSectionPattern = /\n## 关联单元\n([\s\S]*?)(\n## |\s*$)/;
-
-function walkMarkdownFiles(dir) {
-  if (!fs.existsSync(dir)) return [];
-  const files = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) files.push(...walkMarkdownFiles(full));
-    else if (entry.isFile() && path.extname(entry.name).toLowerCase() === ".md") files.push(full);
-  }
-  return files;
-}
-
-function extractFrontmatter(content) {
-  const match = content.match(/^(---\n[\s\S]*?\n---\n?)([\s\S]*)$/);
-  if (!match) return { frontmatter: "", body: content };
-  return { frontmatter: match[1], body: match[2] };
-}
 
 function getId(frontmatter) {
   const match = frontmatter.match(/^id:\s*(.+)$/m);
   return match ? match[1].trim() : "";
 }
 
-function getRelationshipTargets(frontmatter) {
-  return [...frontmatter.matchAll(/^\s*target:\s*(\S+)\s*$/gm)].map((match) => match[1]);
-}
-
 const idToLink = new Map();
 for (const file of walkMarkdownFiles(unitRoot)) {
   const content = fs.readFileSync(file, "utf8");
-  const { frontmatter } = extractFrontmatter(content);
+  const { frontmatter } = extractFrontmatterAndBody(content);
   const id = getId(frontmatter);
   if (!id) continue;
   idToLink.set(id, `[[${path.basename(file, ".md")}]]`);
@@ -115,7 +92,7 @@ function syncAssociationSection(frontmatter, body) {
 for (const dir of targetRoots) {
   for (const file of walkMarkdownFiles(dir)) {
     const content = fs.readFileSync(file, "utf8");
-    const { frontmatter, body } = extractFrontmatter(content);
+    const { frontmatter, body } = extractFrontmatterAndBody(content);
     let nextBody = replaceLinksInBody(body);
 
     if (file.startsWith(unitRoot)) {
