@@ -39,7 +39,7 @@ const summary = {
   unitBreakdown: countBySubdir(path.join(root, "02-内容单元库")),
   themeMaps: countContentMarkdownFiles(path.join(root, "05-主题地图")),
   assemblies: countContentMarkdownFiles(path.join(root, "06-选题装配")),
-  totalFolders: walkFiles(root).filter((file) => false).length,
+  totalFolders: countDirs(root),
 };
 
 function countDirs(dir) {
@@ -53,7 +53,6 @@ function countDirs(dir) {
   return count;
 }
 
-summary.totalFolders = countDirs(root);
 summary.totalFiles = walkFiles(root).length;
 
 console.log(JSON.stringify(summary, null, 2));

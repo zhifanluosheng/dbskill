@@ -41,7 +41,13 @@ function getRelationshipTargets(frontmatter) {
 
 const idToLink = new Map();
 for (const file of walkMarkdownFiles(unitRoot)) {
-  const content = fs.readFileSync(file, "utf8");
+  let content;
+  try {
+    content = fs.readFileSync(file, "utf8");
+  } catch (err) {
+    console.error(`警告：无法读取 ${file}：${err.message}`);
+    continue;
+  }
   const { frontmatter } = extractFrontmatter(content);
   const id = getId(frontmatter);
   if (!id) continue;
@@ -114,7 +120,13 @@ function syncAssociationSection(frontmatter, body) {
 
 for (const dir of targetRoots) {
   for (const file of walkMarkdownFiles(dir)) {
-    const content = fs.readFileSync(file, "utf8");
+    let content;
+    try {
+      content = fs.readFileSync(file, "utf8");
+    } catch (err) {
+      console.error(`警告：无法读取 ${file}：${err.message}`);
+      continue;
+    }
     const { frontmatter, body } = extractFrontmatter(content);
     let nextBody = replaceLinksInBody(body);
 
@@ -123,7 +135,12 @@ for (const dir of targetRoots) {
     }
 
     if (nextBody === body) continue;
-    fs.writeFileSync(file, `${frontmatter}${nextBody}`);
+    try {
+      fs.writeFileSync(file, `${frontmatter}${nextBody}`);
+    } catch (err) {
+      console.error(`警告：无法写入 ${file}：${err.message}`);
+      continue;
+    }
     changedFiles += 1;
   }
 }

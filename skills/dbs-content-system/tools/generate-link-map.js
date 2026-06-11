@@ -74,7 +74,13 @@ function escapeCsv(value) {
 
 const files = walkFiles(unitRoot);
 const units = files.map((file) => {
-  const content = fs.readFileSync(file, "utf8");
+  let content;
+  try {
+    content = fs.readFileSync(file, "utf8");
+  } catch (err) {
+    console.error(`警告：无法读取 ${file}：${err.message}`);
+    return null;
+  }
   const frontmatter = extractFrontmatter(content);
   return {
     file,
@@ -84,7 +90,7 @@ const units = files.map((file) => {
     title: getScalar(frontmatter, "title"),
     relationships: getRelationships(frontmatter),
   };
-});
+}).filter(Boolean);
 
 const unitById = new Map(units.map((unit) => [unit.id, unit]));
 const relationRows = [];

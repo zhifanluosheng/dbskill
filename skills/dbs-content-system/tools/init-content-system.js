@@ -68,17 +68,33 @@ const templateNames = [
 for (const name of templateNames) {
   const src = path.join(skillRoot, "templates", name);
   const dst = path.join(targetRoot, "04-模板", name);
+  if (!fs.existsSync(src)) {
+    console.error(`错误：模板文件不存在 ${src}`);
+    process.exit(1);
+  }
   fs.copyFileSync(src, dst);
 }
 
 const scaffoldRoot = path.join(skillRoot, "scaffold", "root");
+if (!fs.existsSync(scaffoldRoot)) {
+  console.error(`错误：脚手架目录不存在 ${scaffoldRoot}`);
+  process.exit(1);
+}
 for (const name of ["AGENTS.md", "CLAUDE.md", "README.md", "SOURCE_OF_TRUTH.md"]) {
   const src = path.join(scaffoldRoot, name);
   const dst = path.join(targetRoot, name);
+  if (!fs.existsSync(src)) {
+    console.error(`错误：脚手架文件不存在 ${src}`);
+    process.exit(1);
+  }
   fs.copyFileSync(src, dst);
 }
 
 const scaffoldRules = path.join(skillRoot, "scaffold", "rules");
+if (!fs.existsSync(scaffoldRules)) {
+  console.error(`错误：规则脚手架目录不存在 ${scaffoldRules}`);
+  process.exit(1);
+}
 for (const name of [
   "内容单元字段规范.md",
   "内容单元关系规则.md",
@@ -89,6 +105,10 @@ for (const name of [
 ]) {
   const src = path.join(scaffoldRules, name);
   const dst = path.join(targetRoot, "00-规则与索引", name);
+  if (!fs.existsSync(src)) {
+    console.error(`错误：规则文件不存在 ${src}`);
+    process.exit(1);
+  }
   fs.copyFileSync(src, dst);
 }
 
@@ -107,6 +127,10 @@ const toolNames = [
 for (const name of toolNames) {
   const src = path.join(skillRoot, "tools", name);
   const dst = path.join(targetRoot, "07-脚本与工具", name);
+  if (!fs.existsSync(src)) {
+    console.error(`错误：工具脚本不存在 ${src}`);
+    process.exit(1);
+  }
   fs.copyFileSync(src, dst);
 }
 
