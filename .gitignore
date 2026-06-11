@@ -21,3 +21,7 @@ dist/
 
 # autoresearch 实验目录
 autoresearch/
+
+# Node.js
+node_modules/
+coverage/
